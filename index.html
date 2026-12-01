@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Калькулятор міжнародних перевезень</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{font-family:Arial,sans-serif;color:#17212b;background:#f4f6f8}*{box-sizing:border-box}
+body{margin:0;padding:22px}.wrap{max-width:1100px;margin:auto}.panel{background:#fff;border:1px solid #dce2e8;border-radius:14px;padding:18px;margin:0 0 16px}
+h1{font-size:25px;margin:0 0 7px}h2{font-size:18px;margin:0 0 14px}.muted{color:#647181;font-size:13px;line-height:1.45}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:13px;color:#536171;margin:0 0 5px}input,select{width:100%;padding:10px;border:1px solid #cbd4de;border-radius:8px;font-size:15px;background:#fff;color:#17212b}
+button{border:0;border-radius:9px;padding:11px 15px;font-size:14px;font-weight:600;cursor:pointer;background:#1769aa;color:#fff}
+button.secondary{background:#e9eef3;color:#263646}button.danger{background:#fff0f0;color:#a52b2b;padding:8px 10px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.leg{border:1px solid #dce2e8;border-radius:10px;padding:12px;margin:10px 0}
+.leghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:700}
+.place-wrap{position:relative}.suggestions{position:absolute;z-index:1200;top:100%;left:0;right:0;background:#fff;border:1px solid #b9c6d3;border-radius:8px;box-shadow:0 8px 22px #17212b22;max-height:240px;overflow:auto;display:none}.suggestion{padding:10px 12px;cursor:pointer;border-bottom:1px solid #edf0f3;font-size:14px}.suggestion:last-child{border-bottom:0}.suggestion:hover,.suggestion.active{background:#eef5fb}.suggestion small{display:block;color:#6b7785;font-size:12px;margin-top:3px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.kpi{background:#f3f6f9;padding:14px;border-radius:10px}.kpi small{display:block;color:#637080;margin-bottom:7px}.kpi strong{font-size:23px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px;border-bottom:1px solid #e4e9ee}th{color:#647181;font-weight:600}
+#map{height:370px;border-radius:10px;border:1px solid #dce2e8}.status{margin-top:10px;font-size:13px;color:#536171;white-space:pre-wrap}
+.good{color:#137447}.bad{color:#b42318}.foot{font-size:12px;color:#657181;line-height:1.5}
+@media(max-width:760px){body{padding:10px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:1fr}.panel{padding:14px}h1{font-size:21px}}
+
+/* Phone-first layout improvements */
+* { -webkit-tap-highlight-color: transparent; }
+button, input, select { touch-action: manipulation; }
+button { min-height: 44px; }
+input, select { min-height: 44px; font-size: 16px; }
+#map { width: 100%; min-height: 300px; height: min(58vh, 430px); }
+.leg { min-width: 0; }
+.leg .grid2, .grid, .kpis { min-width: 0; }
+table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 600px) {
+  body { padding: 8px; }
+  .wrap { width: 100%; }
+  .panel { padding: 12px; margin-bottom: 10px; border-radius: 12px; }
+  h1 { font-size: 20px; line-height: 1.25; }
+  h2 { font-size: 17px; }
+  .grid, .grid2 { grid-template-columns: minmax(0, 1fr) !important; gap: 10px; }
+  .kpis { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .kpi { padding: 11px; }
+  .kpi strong { font-size: 21px; }
+  .actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .actions button { width: 100%; }
+  .leg { padding: 10px; }
+  .leghead { gap: 8px; }
+  #map { height: 320px; min-height: 280px; }
+  td, th { padding: 8px 7px; font-size: 13px; }
+  .status, .muted, .foot { overflow-wrap: anywhere; }
+}
+@media (max-width: 380px) {
+  body { padding: 5px; }
+  .panel { padding: 9px; }
+  #map { height: 270px; }
+}
+
+</style>
+</head>
+<body><main class="wrap">
+<section class="panel">
+<h1>Калькулятор рентабельності міжнародних перевезень</h1>
+<div class="muted">Почніть вводити назву міста — з’являться підказки населених пунктів із країною та областю. Оберіть потрібний пункт зі списку, потім розрахуйте дорожній маршрут. Порожні ділянки автоматично входять у пробіг і витрати пального.</div>
+</section>
+<section class="panel">
+<h2>1. Маршрут і ділянки</h2>
+<div id="legs"></div>
+<div class="actions">
+<button id="add" class="secondary">＋ Додати ділянку</button>
+<button id="route">Розрахувати маршрут за картами</button>
+</div>
+<div id="routeStatus" class="status">Введіть міста та натисніть «Розрахувати маршрут за картами».</div>
+<div style="margin-top:14px"><div id="map"></div></div>
+</section>
+<section class="panel">
+<h2>2. Фрахт і параметри витрат</h2>
+<div class="grid">
+<div>
+<label>Ставка «туди», грн</label><input id="freightOut" type="number" min="0" value="260000">
+<label style="display:flex;align-items:center;gap:7px;margin-top:8px;color:#263646"><input id="deductOut6" type="checkbox" style="width:17px;height:17px"> Відрахувати 6% зі ставки «туди»</label>
+</div>
+<div>
+<label>Ставка «назад», грн</label><input id="freightBack" type="number" min="0" value="0">
+<label style="display:flex;align-items:center;gap:7px;margin-top:8px;color:#263646"><input id="deductBack6" type="checkbox" style="width:17px;height:17px"> Відрахувати 6% зі ставки «назад»</label>
+</div>
+<div><label>Загальна ставка, грн</label><input id="freightTotal" value="260 000" disabled></div>
+<div><label>Тривалість рейсу, діб</label><input id="days" type="number" min="0" value="10"></div>
+<div><label>Витрата пального, л/100 км</label><input id="cons" type="number" min="0" step=".1" value="30"></div>
+<div><label>Ціна пального, грн/л</label><input id="fuelPrice" type="number" min="0" step=".01" value="80"></div>
+<div><label>Платні дороги, грн</label><input id="tolls" type="number" min="0" value="0"></div>
+<div><label>Паркування, грн</label><input id="parking" type="number" min="0" value="0"></div>
+<div><label>Інші витрати, грн</label><input id="other" type="number" min="0" value="0"></div>
+<div><label>Зарплата водія від фрахту</label><input value="18% (фіксовано)" disabled></div>
+</div>
+<div class="muted" style="margin-top:9px">Для безготівкової ставки увімкніть 6% окремо. Ці 6% віднімаються від надходження і зменшують базу для розрахунку 18% зарплати водія. Для готівкової ставки галочку не ставте.</div>
+<div class="muted" style="margin-top:9px">Зарплата водія: 18% від фрахту після відрахування 6% на тих ставках, де ввімкнено відповідну галочку. Добові: окремо 400 грн за кожну добу рейсу.</div>
+</section>
+<section class="panel">
+<h2>3. Результат</h2>
+<div class="kpis">
+<div class="kpi"><small>Чистий операційний прибуток</small><strong id="profit">—</strong></div>
+<div class="kpi"><small>Рентабельність до витрат</small><strong id="roi">—</strong></div>
+<div class="kpi"><small>Маржинальність від фрахту</small><strong id="margin">—</strong></div>
+</div>
+<table style="margin-top:14px">
+<tbody>
+<tr><td>Загальний пробіг</td><td id="km">—</td></tr>
+<tr><td>Завантажений пробіг</td><td id="loadedKm">—</td></tr>
+<tr><td>Порожній пробіг</td><td id="emptyKm">—</td></tr>
+<tr><td>Потрібно пального</td><td id="litres">—</td></tr>
+<tr><td>Витрати на пальне</td><td id="fuelCost">—</td></tr>
+<tr><td>Ставка «туди»</td><td id="outbound">—</td></tr>
+<tr><td>Ставка «назад»</td><td id="returnFreight">—</td></tr>
+<tr><td>Загальне надходження</td><td id="income">—</td></tr>
+<tr><td>Відрахування 6%</td><td id="deduction">—</td></tr>
+<tr><td>Зарплата водія (18% від бази після 6%)</td><td id="driver">—</td></tr>
+<tr><td>Добові</td><td id="perdiem">—</td></tr>
+<tr><td><strong>Усього виплат водію (зарплата + добові)</strong></td><td id="driverTotal">—</td></tr>
+<tr><td>Додаткові витрати</td><td id="extras">—</td></tr>
+<tr><th>Усього витрат</th><th id="total">—</th></tr>
+<tr><th>Прибуток на 1 км</th><th id="perkm">—</th></tr>
+</tbody></table>
+<div class="actions"><button class="secondary" id="recalc">Оновити фінансовий розрахунок</button><button class="secondary" id="reset">Скинути до прикладу</button></div>
+</section>
+<section class="panel foot">
+<strong>Джерела та обмеження.</strong> Підказки населених пунктів і геокодування: Photon; дорожні відстані: OSRM на основі OpenStreetMap. Для кожної точки система шукає координати, після чого отримує відстані між послідовними точками. Це автомобільний маршрут загального призначення, а не спеціалізована вантажна навігація: висота, маса, вісьові навантаження, ADR та обмеження для вантажівок можуть не враховуватися. Для комерційного постійного використання слід підключити власний або комерційний геокодер/маршрутизатор. Дані карт: © OpenStreetMap contributors.
+</section>
+</main>
+<script async src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const initial=[
+ {from:"Костопіль, Рівненська область, Україна",to:"Шумен, Болгарія",type:"loaded",km:1099},
+ {from:"Шумен, Болгарія",to:"Девня, Болгарія",type:"empty",km:60},
+ {from:"Девня, Болгарія",to:"Рівне, Україна",type:"loaded",km:1034}
+];
+let legs=JSON.parse(JSON.stringify(initial)), map, routeLayer, markers=[];
+const $=id=>document.getElementById(id), fmt=n=>Number(n||0).toLocaleString('uk-UA',{maximumFractionDigits:1});
+
+async function fetchJson(url, timeoutMs=10000){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const response=await fetch(url,{signal:controller.signal,mode:'cors'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  return await response.json();
+ }finally{clearTimeout(timer);}
+}
+function photonFeature(f){
+ const p=f.properties||{},c=f.geometry?.coordinates;
+ if(!c||c.length<2)return null;
+ const name=p.name||p.city||p.locality||p.county||'Населений пункт';
+ const details=[p.city&&p.city!==name?p.city:null,p.state,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(', ');
+ return {name,details,label:[name,p.city&&p.city!==name?p.city:null,p.state,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(', '),lon:Number(c[0]),lat:Number(c[1])};
+}
+function openMeteoFeature(x){
+ return {name:x.name||'Населений пункт',details:[x.admin2,x.admin1,x.country].filter(Boolean).join(', '),label:[x.name,x.admin2,x.admin1,x.country].filter(Boolean).join(', '),lon:Number(x.longitude),lat:Number(x.latitude)};
+}
+async function searchPlaces(q){
+ const errors=[];
+ // Open-Meteo has a CORS-enabled public geocoding API and is a useful fallback
+ // when Photon is unavailable or blocked by the browser.
+ try{
+  const data=await fetchJson('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=8&language=uk&format=json');
+  const list=(data.results||[]).map(openMeteoFeature).filter(x=>Number.isFinite(x.lon)&&Number.isFinite(x.lat));
+  if(list.length)return list;
+ }catch(e){errors.push('Open-Meteo: '+e.message);}
+ try{
+  const data=await fetchJson('https://photon.komoot.io/api/?limit=8&lang=uk&q='+encodeURIComponent(q));
+  const list=(data.features||[]).map(photonFeature).filter(Boolean);
+  if(list.length)return list;
+ }catch(e){errors.push('Photon: '+e.message);}
+ // Last-resort single query; do not use this endpoint as the primary type-ahead service.
+ try{
+  const data=await fetchJson('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q='+encodeURIComponent(q));
+  const list=(data||[]).map(x=>{
+   const a=x.address||{},name=a.village||a.town||a.city||a.hamlet||a.municipality||x.name||x.display_name;
+   const country=a.country||'',region=a.state||a.region||'';
+   return {name,details:[region,country].filter(Boolean).join(', '),label:[name,region,country].filter(Boolean).join(', '),lon:Number(x.lon),lat:Number(x.lat)};
+  }).filter(x=>Number.isFinite(x.lon)&&Number.isFinite(x.lat));
+  if(list.length)return list;
+ }catch(e){errors.push('Nominatim: '+e.message);}
+ throw Error(errors.join('; ')||'Сервіси пошуку не повернули результатів');
+}
+
+function renderLegs(){
+ $('legs').innerHTML='';
+ legs.forEach((l,i)=>{
+ const el=document.createElement('div');el.className='leg';
+ el.innerHTML=`<div class="leghead"><span>Ділянка ${i+1}</span><button class="danger" data-del="${i}" ${legs.length===1?'disabled':''}>Видалити</button></div>
+ <div class="grid2"><div><label>Звідки</label><div class="place-wrap"><input autocomplete="off" data-field="from" data-i="${i}" value="${escapeHtml(l.from)}" placeholder="Почніть вводити місто…"><div class="suggestions" role="listbox"></div></div></div>
+ <div><label>Куди</label><div class="place-wrap"><input autocomplete="off" data-field="to" data-i="${i}" value="${escapeHtml(l.to)}" placeholder="Почніть вводити місто…"><div class="suggestions" role="listbox"></div></div></div>
+ <div><label>Тип ділянки</label><select data-field="type" data-i="${i}"><option value="loaded" ${l.type==='loaded'?'selected':''}>З вантажем</option><option value="empty" ${l.type==='empty'?'selected':''}>Порожній переїзд</option></select></div>
+ <div><label>Відстань за картою, км</label><input value="${l.km?fmt(l.km):'Ще не розраховано'}" disabled></div></div>`;
+ $('legs').appendChild(el);
+ });
+ $('legs').querySelectorAll('select[data-field]').forEach(x=>x.addEventListener('change',e=>{let i=+e.target.dataset.i;legs[i][e.target.dataset.field]=e.target.value;calculate()}));
+ $('legs').querySelectorAll('input[data-field]').forEach(input=>{
+  const i=+input.dataset.i, field=input.dataset.field, menu=input.parentElement.querySelector('.suggestions');let timer=null, lastQuery='';
+  input.addEventListener('input',()=>{
+   legs[i][field]=input.value;legs[i][field+'Point']=null;legs[i].km=0;calculate();
+   clearTimeout(timer);const q=input.value.trim();
+   if(q.length<2){menu.style.display='none';menu.innerHTML='';return;}
+   menu.innerHTML='<div class="suggestion">Шукаю населені пункти…</div>';menu.style.display='block';lastQuery=q;
+   timer=setTimeout(async()=>{
+    try{
+     const results=await searchPlaces(q);
+     if(input.value.trim()!==lastQuery)return;
+     menu.innerHTML='';
+     if(!results.length){menu.innerHTML='<div class="suggestion">Нічого не знайдено. Уточніть назву або додайте країну.</div>';menu.style.display='block';return;}
+     results.slice(0,8).forEach(place=>{
+      const item=document.createElement('div');item.className='suggestion';
+      item.innerHTML='<strong>'+escapeHtml(place.name)+'</strong><small>'+escapeHtml(place.details||'Населений пункт')+'</small>';
+      item.addEventListener('mousedown',ev=>{
+       ev.preventDefault();input.value=place.label;legs[i][field]=place.label;
+       legs[i][field+'Point']={lon:place.lon,lat:place.lat,label:place.label};
+       menu.style.display='none';menu.innerHTML='';calculate();
+      });
+      menu.appendChild(item);
+     });menu.style.display='block';
+    }catch(err){
+     if(input.value.trim()===lastQuery){
+      menu.innerHTML='<div class="suggestion">Сервіси підказок тимчасово недоступні.<small>'+escapeHtml(err.message)+'<br>Спробуйте додати країну або повторити пошук.</small></div>';
+      menu.style.display='block';
+     }
+    }
+   },500);
+  });
+  input.addEventListener('change',()=>{legs[i][field]=input.value.trim();});
+  input.addEventListener('blur',()=>setTimeout(()=>{menu.style.display='none';},180));
+  input.addEventListener('focus',()=>{if(menu.children.length&&input.value.trim().length>=2)menu.style.display='block';});
+ });
+ $('legs').querySelectorAll('[data-del]').forEach(x=>x.addEventListener('click',e=>{legs.splice(+e.target.dataset.del,1);renderLegs();calculate()}));
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function num(id){return Math.max(0,Number($(id).value)||0)}
+async function geocode(place){
+ const results=await searchPlaces(place);
+ const norm=s=>String(s||'').trim().toLocaleLowerCase('uk');
+ const wanted=norm(place.split(',')[0]);
+ const chosen=results.find(x=>norm(x.name)===wanted)||results[0];
+ if(!chosen)throw Error('Не знайдено населений пункт: '+place+'. Уточніть область і країну.');
+ return {lon:chosen.lon,lat:chosen.lat,label:chosen.label};
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function getRoadSegment(a,b){
+ const coords=a.lon+','+a.lat+';'+b.lon+','+b.lat;
+ const servers=[
+  'https://routing.openstreetmap.de/routed-car/route/v1/driving/',
+  'https://router.project-osrm.org/route/v1/driving/'
+ ];
+ let last='Немає відповіді від сервера маршрутів';
+ for(const base of servers){
+  try{
+   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);
+   const r=await fetch(base+coords+'?overview=full&geometries=geojson&steps=false',{signal:controller.signal});clearTimeout(timer);
+   if(!r.ok){last='HTTP '+r.status+' від '+new URL(base).host;continue;}
+   const j=await r.json();
+   if(j.code==='Ok'&&j.routes?.length){return {km:j.routes[0].distance/1000,geometry:j.routes[0].geometry.coordinates};}
+   last=j.message||j.code||'Маршрут не знайдено';
+  }catch(e){last=e.message||last;}
+ }
+ throw Error('Не вдалося прокласти ділянку: '+last);
+}
+async function buildRoute(){
+ const btn=$('route');btn.disabled=true;btn.textContent='Завантаження маршруту…';
+ $('routeStatus').textContent='1/2. Перевіряю вибрані населені пункти…';
+ legs.forEach(l=>l.km=0);calculate();
+ try{
+  for(let i=0;i<legs.length;i++){
+   if(!legs[i].from.trim()||!legs[i].to.trim())throw Error('Заповніть обидва міста в ділянці '+(i+1));
+   if(i>0){
+    const prev=legs[i-1].toPoint, curr=legs[i].fromPoint;
+    const samePoint=prev&&curr&&Math.abs(prev.lat-curr.lat)<0.01&&Math.abs(prev.lon-curr.lon)<0.01;
+    const sameText=legs[i].from.trim().toLowerCase()===legs[i-1].to.trim().toLowerCase();
+    if(!samePoint&&!sameText)throw Error('Маршрут не з’єднаний: початок ділянки '+(i+1)+' має збігатися з кінцем попередньої. Виберіть той самий населений пункт у підказках.');
+   }
+  }
+  const pointCache={};
+  async function resolvePoint(value,selected){
+   if(selected)return selected;
+   if(pointCache[value])return pointCache[value];
+   const point=await geocode(value);pointCache[value]=point;return point;
+  }
+  const resolvedLegs=[];
+  for(let i=0;i<legs.length;i++){
+   $('routeStatus').textContent='1/2. Перевірка пунктів ділянки '+(i+1)+' із '+legs.length+': '+legs[i].from+' → '+legs[i].to;
+   const a=await resolvePoint(legs[i].from,legs[i].fromPoint),b=await resolvePoint(legs[i].to,legs[i].toPoint);
+   resolvedLegs.push({a,b});
+  }
+  $('routeStatus').textContent='2/2. Розраховую відстані за автомобільними дорогами…';
+  const allCoords=[],mapPoints=[resolvedLegs[0].a];let totalKm=0;
+  for(let i=0;i<resolvedLegs.length;i++){
+   $('routeStatus').textContent='2/2. Маршрут ділянки '+(i+1)+' із '+legs.length+': '+legs[i].from+' → '+legs[i].to;
+   const seg=await getRoadSegment(resolvedLegs[i].a,resolvedLegs[i].b);
+   legs[i].km=seg.km;totalKm+=seg.km;
+   if(allCoords.length)seg.geometry.shift();allCoords.push(...seg.geometry);mapPoints.push(resolvedLegs[i].b);
+  }
+  renderLegs();drawMap(allCoords,mapPoints);
+  $('routeStatus').textContent='Маршрут успішно розраховано онлайн. Загальна відстань: '+fmt(totalKm)+' км.\nПункти взяті з вибраних підказок або геокодовані за введеною адресою. Перевірте лінію маршруту на карті.';
+  calculate();
+ }catch(e){$('routeStatus').textContent='Помилка розрахунку: '+e.message+'\nПеревірте, чи вибрали правильні міста зі списку, чи з’єднані ділянки та чи є інтернет.'; }
+ finally{btn.disabled=false;btn.textContent='Розрахувати маршрут за картами';}
+}
+function drawMap(coords,points){
+ const mapBox=$('map');
+ if(!window.L){
+  const first=points[0],last=points[points.length-1];
+  mapBox.innerHTML='<div style="padding:16px;font-size:14px;line-height:1.5">Маршрут розраховано. Бібліотека відображення карти не завантажилася, але це не впливає на кілометраж. <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route='+first.lat+'%2C'+first.lon+'%3B'+last.lat+'%2C'+last.lon+'">Відкрити маршрут в OpenStreetMap</a></div>';
+  return;
+ }
+ if(!map){map=L.map('map');const tileLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{
+  maxZoom:19,
+  attribution:'Tiles © Esri — Sources: Esri, HERE, Garmin, FAO, NOAA, USGS and the GIS User Community',
+  crossOrigin:true
+ });
+ tileLayer.on('tileerror',()=>{$('routeStatus').textContent='Маршрут розраховано, але сервер Esri не віддає зображення карти. Перевірте доступ до сервера карт або мережеві обмеження.';});
+ tileLayer.addTo(map);}
+ if(routeLayer)map.removeLayer(routeLayer);markers.forEach(m=>map.removeLayer(m));markers=[];
+ routeLayer=L.geoJSON({type:'LineString',coordinates:coords},{style:{color:'#1769aa',weight:5}}).addTo(map);
+ points.forEach((p,i)=>markers.push(L.marker([p.lat,p.lon]).addTo(map).bindPopup((i+1)+'. '+escapeHtml(p.label))));
+ map.fitBounds(routeLayer.getBounds(),{padding:[20,20]});
+}
+function calculate(){
+ const km=legs.reduce((s,l)=>s+(Number(l.km)||0),0);
+ const loaded=legs.filter(l=>l.type==='loaded').reduce((s,l)=>s+(Number(l.km)||0),0);
+ const empty=legs.filter(l=>l.type==='empty').reduce((s,l)=>s+(Number(l.km)||0),0);
+ const litres=km*num('cons')/100,fuel=litres*num('fuelPrice'),outbound=num('freightOut'),returnFreight=num('freightBack'),freight=outbound+returnFreight,deductionOut=$('deductOut6').checked?outbound*.06:0,deductionBack=$('deductBack6').checked?returnFreight*.06:0,deduction=deductionOut+deductionBack,driverBase=(outbound-deductionOut)+(returnFreight-deductionBack),driver=driverBase*.18,perdiem=num('days')*400,driverTotal=driver+perdiem,extras=num('tolls')+num('parking')+num('other');
+ const total=fuel+driver+perdiem+extras+deduction,profit=freight-total,roi=total?profit/total*100:0,margin=freight?profit/freight*100:0;
+ $('freightTotal').value=fmt(freight);$('outbound').textContent=fmt(outbound)+' грн';$('returnFreight').textContent=fmt(returnFreight)+' грн';$('income').textContent=fmt(freight)+' грн';$('deduction').textContent=fmt(deduction)+' грн (туди: '+fmt(deductionOut)+'; назад: '+fmt(deductionBack)+')';
+ $('km').textContent=fmt(km)+' км';$('loadedKm').textContent=fmt(loaded)+' км';$('emptyKm').textContent=fmt(empty)+' км';
+ $('litres').textContent=fmt(litres)+' л';$('fuelCost').textContent=fmt(fuel)+' грн';$('driver').textContent=fmt(driver)+' грн (база: '+fmt(driverBase)+' грн)';$('perdiem').textContent=fmt(perdiem)+' грн';$('driverTotal').textContent=fmt(driverTotal)+' грн';$('extras').textContent=fmt(extras)+' грн';$('total').textContent=fmt(total)+' грн';
+ $('profit').textContent=fmt(profit)+' грн';$('profit').className=profit>=0?'good':'bad';$('roi').textContent=fmt(roi)+'%';$('margin').textContent=fmt(margin)+'%';$('perkm').textContent=(km?fmt(profit/km):'0')+' грн/км';
+}
+$('add').addEventListener('click',()=>{const prev=legs[legs.length-1];legs.push({from:prev.to,to:'',type:'empty',km:0});renderLegs();});
+$('route').addEventListener('click',buildRoute);$('recalc').addEventListener('click',calculate);
+$('reset').addEventListener('click',()=>{legs=JSON.parse(JSON.stringify(initial));$('freightOut').value=260000;$('freightBack').value=0;$('deductOut6').checked=false;$('deductBack6').checked=false;$('days').value=10;$('cons').value=30;$('fuelPrice').value=80;$('tolls').value=0;$('parking').value=0;$('other').value=0;renderLegs();calculate();});
+['freightOut','freightBack','days','cons','fuelPrice','tolls','parking','other'].forEach(id=>$(id).addEventListener('input',calculate));
+['deductOut6','deductBack6'].forEach(id=>$(id).addEventListener('change',calculate));
+renderLegs();calculate();
+</script></body></html>
