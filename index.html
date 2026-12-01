@@ -6,6 +6,15 @@
 <title>Калькулятор міжнародних перевезень</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
+#loginGate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;background:#f4f6f8}
+#loginCard{width:100%;max-width:380px;background:#fff;border:1px solid #dce2e8;border-radius:16px;padding:26px;box-shadow:0 12px 36px #17212b18}
+#loginCard h2{margin:0 0 8px;font-size:21px;color:#17212b}
+#loginCard p{margin:0 0 18px;color:#647181;font-size:14px;line-height:1.5}
+#loginCard input{width:100%;padding:12px;border:1px solid #cbd4de;border-radius:8px;font-size:16px;margin-bottom:12px}
+#loginCard button{width:100%;min-height:46px;background:#1769aa;color:#fff;border:0;border-radius:9px;font-size:15px;font-weight:600;cursor:pointer}
+#loginError{display:none;color:#b42318;font-size:13px;margin-top:10px}
+body.locked .wrap{display:none}
+<style>
 :root{font-family:Arial,sans-serif;color:#17212b;background:#f4f6f8}*{box-sizing:border-box}
 body{margin:0;padding:22px}.wrap{max-width:1100px;margin:auto}.panel{background:#fff;border:1px solid #dce2e8;border-radius:14px;padding:18px;margin:0 0 16px}
 h1{font-size:25px;margin:0 0 7px}h2{font-size:18px;margin:0 0 14px}.muted{color:#647181;font-size:13px;line-height:1.45}
@@ -57,7 +66,17 @@ table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrollin
 
 </style>
 </head>
-<body><main class="wrap">
+<body class="locked">
+<div id="loginGate">
+ <form id="loginCard">
+  <h2>Вхід до калькулятора</h2>
+  <p>Введіть пароль для доступу до калькулятора рентабельності перевезень.</p>
+  <input id="accessPassword" type="password" placeholder="Пароль" autocomplete="current-password" required>
+  <button type="submit">Увійти</button>
+  <div id="loginError">Неправильний пароль. Спробуйте ще раз.</div>
+ </form>
+</div>
+<main class="wrap"><body><main class="wrap">
 <section class="panel">
 <h1>Калькулятор рентабельності міжнародних перевезень</h1>
 <div class="muted">Почніть вводити назву міста — з’являться підказки населених пунктів із країною та областю. Оберіть потрібний пункт зі списку, потім розрахуйте дорожній маршрут. Порожні ділянки автоматично входять у пробіг і витрати пального.</div>
@@ -130,6 +149,21 @@ table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrollin
 </main>
 <script async src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+const ACCESS_PASSWORD = "luckycarg";
+$('loginCard').addEventListener('submit',e=>{
+ e.preventDefault();
+ if($('accessPassword').value === ACCESS_PASSWORD){
+  document.body.classList.remove('locked');
+  $('loginGate').style.display='none';
+  $('accessPassword').value='';
+ }else{
+  $('loginError').style.display='block';
+  $('accessPassword').select();
+ }
+});
+$('accessPassword').addEventListener('input',()=>{$('loginError').style.display='none';});
+
+const initial=[
 const initial=[
  {from:"Костопіль, Рівненська область, Україна",to:"Шумен, Болгарія",type:"loaded",km:1099},
  {from:"Шумен, Болгарія",to:"Девня, Болгарія",type:"empty",km:60},
